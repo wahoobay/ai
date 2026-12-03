@@ -110,6 +110,9 @@ class Config:
     classifier_input_h: int
     classifier_input_w: int
     min_accept_accuracy: float
+    # The live picture's label: a box whose best species scores below this reads "Unknown";
+    # above it, the species' common name (box_label.py; Dan, 2026-12-03). Display only.
+    label_min_accuracy: float
     # Skip the classifier on detections below this det_conf — they get
     # persisted as bbox-only events with an empty top-K (UI shows
     # "unknown species"). Trades species-coverage on shaky detections
@@ -212,6 +215,7 @@ class Config:
             classifier_input_h=_int("CLASSIFIER_INPUT_H", 154),
             classifier_input_w=_int("CLASSIFIER_INPUT_W", 434),
             min_accept_accuracy=_float("MIN_ACCEPT_ACCURACY", 0.0),
+            label_min_accuracy=_float("LABEL_MIN_ACCURACY", 0.51),
             min_classify_det_conf=_float("MIN_CLASSIFY_DET_CONF", 0.40),
             classifier_autocast=_str("CLASSIFIER_AUTOCAST", "bfloat16"),
             persist_enabled=_bool("PERSIST_ENABLED", True),

@@ -24,7 +24,13 @@ def _stub_cv2(monkeypatch):
     monkeypatch.setitem(sys.modules, "cv2", cv2)
 
 
-def _run(monkeypatch, persist_enabled: bool, regions_url: str | None = None, on_frame=None) -> dict:
+def _run(
+    monkeypatch,
+    persist_enabled: bool,
+    regions_url: str | None = None,
+    on_frame=None,
+    label_min_accuracy: float = 0.51,
+) -> dict:
     _stub_cv2(monkeypatch)
     from services.worker.app import inference_proc, overlay, persistence, provenance
     from services.worker.app.pipeline_types import FishDetection, Prediction
@@ -82,7 +88,7 @@ def _run(monkeypatch, persist_enabled: bool, regions_url: str | None = None, on_
     monkeypatch.setattr(persistence, "EventLog", FakeEventLog)
     monkeypatch.setattr(persistence, "ImageSaver", FakeSaver)
     monkeypatch.setattr(provenance, "compute", lambda cfg: None)
-    monkeypatch.setattr(overlay, "annotate", lambda frame, display: frame.copy())
+    monkeypatch.setattr(overlay, "annotate", lambda frame, display, **kw: frame.copy())
     fake_v2 = types.ModuleType("services.worker.app.classifier_v2")
     fake_v2.ClassifierV2Pipeline = FakePipeline
     monkeypatch.setitem(sys.modules, "services.worker.app.classifier_v2", fake_v2)
@@ -102,6 +108,7 @@ def _run(monkeypatch, persist_enabled: bool, regions_url: str | None = None, on_
         frame_stats_every_n_frames=1,
         persist_enabled=persist_enabled,
         negative_regions_url=regions_url,
+        label_min_accuracy=label_min_accuracy,
     )
     in_q: queue.Queue = queue.Queue()
     out_q: queue.Queue = queue.Queue()
@@ -131,6 +138,15 @@ def test_with_persistence_off_the_detections_are_drawn_and_nothing_is_recorded(m
     out = calls["out"]
     assert [o.n_detections for o in out] == [1, 1, 1] and all(o.annotated_jpeg for o in out)
     assert out[0].detections_summary[0]["best_name"] == "Sergeant major"  # still on the live stream
+
+
+def test_the_live_stream_carries_the_label_drawn_on_each_box(monkeypatch):
+    # The dashboard's "Current detections" list shows the same label as the picture (2026-12-03).
+    named = _run(monkeypatch, persist_enabled=False)["out"][0].detections_summary[0]
+    assert named["label"] == "Sergeant major" and named["best_accuracy"] == 0.8
+    doubtful = _run(monkeypatch, persist_enabled=False, label_min_accuracy=0.9)
+    summary = doubtful["out"][0].detections_summary[0]
+    assert summary["label"] == "Unknown" and summary["best_name"] == "Sergeant major"
 
 
 def test_persistence_is_on_unless_turned_off(monkeypatch):

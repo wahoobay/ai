@@ -109,10 +109,12 @@ function renderCurrent(live) {
     .map((d) => {
       const latin = d.best_name;
       const common = d.best_common;
-      // Canonical display = "Common Name (G. species)" with italic
-      // parenthetical and the genus abbreviated to its initial. Falls
-      // back to italic-abbrev alone when there's no curated common name.
-      const display = latin ? speciesDisplayHtml(latin, common) : "unknown";
+      // The worker's label for the box, as drawn on the live picture: the common name, or
+      // "Unknown" below LABEL_MIN_ACCURACY (2026-12-03). A worker without it: "Common Name
+      // (G. species)", italic parenthetical, genus abbreviated to its initial.
+      const display = d.label
+        ? escHtml(d.label)
+        : latin ? speciesDisplayHtml(latin, common) : "unknown";
       const acc = d.best_accuracy;
       const topk = (d.topk || [])
         .slice(1)

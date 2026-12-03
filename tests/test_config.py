@@ -161,3 +161,14 @@ def test_no_site_strings_left_in_code():
     env = {**os.environ, "GIT_PAGER": "cat"}
     hits = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, env=env).stdout
     assert hits == "", hits
+
+
+def test_the_live_label_threshold_defaults_to_0_51(monkeypatch):
+    """Below LABEL_MIN_ACCURACY a box on the live picture reads "Unknown" (Dan, 2026-12-03)."""
+    from services.worker.app.config import Config
+
+    _site(monkeypatch)
+    monkeypatch.delenv("LABEL_MIN_ACCURACY", raising=False)
+    assert Config.from_env().label_min_accuracy == 0.51
+    monkeypatch.setenv("LABEL_MIN_ACCURACY", "0.7")
+    assert Config.from_env().label_min_accuracy == 0.7
