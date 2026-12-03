@@ -10,6 +10,17 @@
 # bind-mounted host data/models wins. Both classifier backends (v2, the DINOv2
 # default; fishial, the legacy bundle) are fetched, so reverting stays an env-var flip.
 
+# ---- species ----------------------------------------------------------------
+# The live picture labels boxes with common names (services/worker/app/box_label.py; 2026-12-03),
+# most of which come from the community species sheet. Its manifest is git-ignored, so this stage
+# builds it from the tracked assets/species.xlsx, as the dashboard image does, and both targets
+# copy the one file beside common/ (services/common/common_names.py reads /app/assets).
+FROM python:3.11-slim AS species
+RUN pip install --no-cache-dir openpyxl==3.1.5
+COPY scripts/build_species_manifest.py /build/scripts/build_species_manifest.py
+COPY assets/species.xlsx /build/assets/species.xlsx
+RUN python /build/scripts/build_species_manifest.py > /dev/null
+
 # ---- cpu --------------------------------------------------------------------
 FROM python:3.11-slim AS cpu
 ARG GIT_SHA=unknown
@@ -30,6 +41,7 @@ COPY services/worker/requirements-cpu.txt services/worker/requirements.txt /app/
 RUN pip install -r /app/requirements-cpu.txt && pip install -r /app/requirements.txt
 
 COPY services/common /app/common
+COPY --from=species /build/assets/species_manifest.json /app/assets/species_manifest.json
 COPY scripts/fetch_models.py /app/fetch_models.py
 COPY services/worker/entrypoint.sh /app/entrypoint.sh
 COPY services/worker/app /app/app
@@ -96,6 +108,7 @@ RUN python -m pip install --no-cache-dir -r /app/requirements-cuda.txt -r /app/r
 
 # Application code last so dev rebuilds skip the slow layers above.
 COPY services/common /app/common
+COPY --from=species /build/assets/species_manifest.json /app/assets/species_manifest.json
 COPY scripts/fetch_models.py /app/fetch_models.py
 COPY services/worker/entrypoint.sh /app/entrypoint.sh
 COPY services/worker/app /app/app

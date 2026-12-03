@@ -448,6 +448,7 @@ as the system evolves.
 | Detector confidence floor / NMS threshold | `DET_CONF_THRESHOLD`, `DET_IOU_THRESHOLD` in `.env` (see [`docs/operations.md`](docs/operations.md)) |
 | When the classifier runs vs is skipped | `MIN_CLASSIFY_DET_CONF` (default 0.25 — runs on every detector emit) |
 | When a softmax result is "unknown" | `MIN_ACCEPT_ACCURACY` (default 0.55 — top-1 below this → topk=[]) |
+| What the live picture writes on a box | `LABEL_MIN_ACCURACY` (default 0.51): below it the box reads "Unknown", otherwise the species' common name ([`box_label.py`](services/worker/app/box_label.py); names from [`services/common/common_names.py`](services/common/common_names.py) and the species sheet). Display only: the detection keeps its species and scores |
 | Camera resolution / Axis compression / JPEG quality | `VIDEO_SOURCE` URL (`resolution=`, `compression=`), `JPEG_QUALITY` |
 | Inter-process frame buffer count | `SHM_NUM_SLOTS` in `services/worker/app/frame_shm.py` (default 3) |
 | What's in the reviewer queue | `services/dashboard/app/main.py` `/api/events` SQL (filters at the source — already excludes reviewed events by default) |

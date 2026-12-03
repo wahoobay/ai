@@ -15,6 +15,8 @@ from collections.abc import Iterable
 import cv2
 import numpy as np
 
+from .box_label import caption
+
 # Deterministic palette so the same species gets a consistent colour across frames.
 _PALETTE = [
     (66, 135, 245),
@@ -41,21 +43,18 @@ def _colour(species_id: str | None) -> tuple[int, int, int]:
 def annotate(
     frame_bgr: np.ndarray,
     detections: Iterable,
+    *,
+    label_min_accuracy: float,
     show_det_conf: bool = True,
 ) -> np.ndarray:
+    """Boxes labelled with the species' common name, or "Unknown" in grey when the best species
+    scores below `label_min_accuracy` (LABEL_MIN_ACCURACY; box_label.py)."""
     out = frame_bgr.copy()
     for d in detections:
         x1, y1, x2, y2 = d.bbox
-        best = d.best
-        col = _colour(best.species_id if best else None)
+        label, named = caption(d, label_min_accuracy, show_det_conf)
+        col = _colour(d.best.species_id if named else None)
         cv2.rectangle(out, (x1, y1), (x2, y2), col, 2)
-
-        if best:
-            label = f"{best.name}  {best.accuracy:.2f}"
-        else:
-            label = "unknown"
-        if show_det_conf:
-            label += f"  det={d.det_conf:.2f}"
 
         (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
         pad = 4

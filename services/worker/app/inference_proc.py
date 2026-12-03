@@ -151,6 +151,7 @@ def run_inference_worker(
 
     import cv2
 
+    from .box_label import box_label
     from .frame_shm import FrameShmReader
     from .negative_regions import NegativeRegionFilter
     from .overlay import annotate
@@ -419,7 +420,11 @@ def run_inference_worker(
                 # frame is only copied when a save job actually
                 # materialises — most frames don't trigger a save, so
                 # the common path stays zero-copy.
-                annotated = annotate(frame_bgr, display) if display else frame_bgr
+                annotated = (
+                    annotate(frame_bgr, display, label_min_accuracy=cfg.label_min_accuracy)
+                    if display
+                    else frame_bgr
+                )
                 job = (
                     saver.maybe_save(
                         frame_bgr=frame_bgr,
@@ -472,6 +477,8 @@ def run_inference_worker(
                         "best_name": d.best.name if d.best else None,
                         "best_species_id": d.best.species_id if d.best else None,
                         "best_accuracy": d.best.accuracy if d.best else None,
+                        # What the live picture writes on the box (box_label.py).
+                        "label": box_label(d.best, cfg.label_min_accuracy),
                         "topk": [
                             {"name": p.name, "species_id": p.species_id, "accuracy": p.accuracy}
                             for p in d.topk

@@ -142,3 +142,43 @@ def test_dashboard_image_builds_the_species_manifest_from_the_tracked_sheet(tmp_
     )
     records = json.loads((tmp_path / "assets" / "species_manifest.json").read_text())
     assert len(records) >= 50 and all(r.get("binomial") for r in records)
+
+
+def test_the_shared_common_names_find_the_species_sheet_in_every_layout(tmp_path):
+    """The live picture's labels are common names (2026-12-03), so the lookup lives in services/common
+    and reads assets/species_manifest.json beside common/ in an image (/app) and at the repository
+    root in a checkout."""
+    from common import common_names
+
+    assert common_names._repo_root() == REPO
+    root = tmp_path / "app"  # the worker image: app/, common/, assets/ beside each other
+    shutil.copytree(REPO / "services" / "common", root / "common")
+    (root / "assets").mkdir()
+    (root / "assets" / "species_manifest.json").write_text(
+        json.dumps([{"binomial": "Genus fromsheet", "common_name": "Sheet Fish"}])
+    )
+    r = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from common import common_names as c; print(c._repo_root()); "
+            "print(c.common('Genus fromsheet'))",
+        ],
+        cwd=root,
+        env={**os.environ, "PYTHONPATH": str(root)},
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.splitlines() == [str(root), "Sheet Fish"]
+
+
+def test_the_worker_image_carries_the_species_sheet_for_its_labels():
+    """Most common names come from the species sheet (assets/species_manifest.json, git-ignored), so
+    the worker image builds it in a stage of its own and both targets copy it beside common/."""
+    dockerfile = (REPO / "services" / "worker" / "Dockerfile").read_text()
+    species = dockerfile.split("AS species")[1].split("\nFROM ")[0]
+    assert "openpyxl==" in species and "build_species_manifest.py" in species
+    for target in ("AS cpu", "AS cuda"):
+        stage = dockerfile.split(target)[1].split("\nFROM ")[0]
+        assert "COPY --from=species /build/assets/species_manifest.json /app/assets/" in stage
