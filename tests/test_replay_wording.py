@@ -73,3 +73,13 @@ async def test_an_environment_on_its_camera_still_says_live(
     html = _page(review_assets["env"], monkeypatch, tmp_path, "prod")
     assert "<h1>Wahoo Bay · Live Fish ID</h1>" in html and "Live camera feed" in html
     assert "historical footage" not in html
+
+
+def test_the_runbooks_say_staging_plays_a_recording_only_while_replay_conf_names_one():
+    """The README and docs/operations.md say what staging plays; a change to replay.conf's staging line changes
+    them too."""
+    conf = ROOT / "deploy" / "gpu-host" / "replay.conf"
+    replaying = bool(replay_key("staging", conf))
+    for doc in (ROOT / "README.md", ROOT / "docs" / "operations.md"):
+        says_so = "staging plays a recording" in doc.read_text().lower()
+        assert says_so == replaying, f"{doc.name} disagrees with replay.conf about staging's source"

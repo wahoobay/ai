@@ -28,11 +28,11 @@ deployed; it gets the GPU host at cutover (only one environment has one at a tim
 | Frames | S3 `ai-wahoobay-staging-frames` |
 | Weights, the sample dataset, recordings, label archives | S3 `platform-wahoobay-models`, shared by the environments |
 
-**Staging plays a recording, not the camera.** `deploy/gpu-host/replay.conf` names the pier camera's clips of
-2024-06-16 and 2024-07-11 for staging (Dan, 2026-11-04). MediaMTX plays the file in the camera's place, the worker
-draws its boxes on it, and nothing is recorded (`PERSIST_ENABLED=false`): no detections, frame stats or saved
-frames. The alert rules `pipeline_silence` and `frame_stats_stalled` stay on while it plays. Emptying the
-`staging=` line and merging puts the camera back (`deploy/gpu-host/README.md`, "Replay").
+**Staging plays the camera.** From 2026-11-04 to 2026-12-03 `deploy/gpu-host/replay.conf` named the pier
+camera's clips of 2024-06-16 and 2024-07-11 for staging instead (Dan, for the climate-conference booth): MediaMTX
+played the file in the camera's place, the worker drew its boxes on it, and nothing was recorded
+(`PERSIST_ENABLED=false`), so staging has no detections, frame stats or saved frames from those weeks. Naming a
+recording on the `staging=` line and merging plays one again (`deploy/gpu-host/README.md`, "Replay").
 
 ---
 
@@ -599,8 +599,8 @@ sample is loaded (`make seed` with compose, `python -m app.seed` on bare
 metal). The fish counter (`species_sightings_mat`) only moves when the
 `refresh_matviews` job runs (every 30 minutes on AWS staging; `run_jobs.sh`
 on bare metal), since the dashboard holds no refreshers of its own. While
-staging plays a recording nothing is recorded, so its 24-hour panels are
-empty a day after the recording starts.
+an environment plays a recording (`deploy/gpu-host/replay.conf`) nothing is
+recorded, so its 24-hour panels are empty a day after the recording starts.
 
 ### "Worker isn't writing detections"
 
