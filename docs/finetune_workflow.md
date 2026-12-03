@@ -32,7 +32,8 @@ has no DGX ancestry. The checkpoint records its arch, and the worker builds what
 bundle names, so a ViT-B ships like any other bundle.
 
 Shipping a run (first done 2026-11-23: `classifier_v2/aws-2026-11-23`, from job
-`ai-wahoobay-staging-clf-20261123T225038Z`):
+`ai-wahoobay-staging-clf-20261123T225038Z`; then 2026-11-28: `classifier_v2/aws-2026-11-28`, the ViT-S
+from Meta's pretrained DINOv2, job `ai-wahoobay-staging-clf-20261128T045219Z`):
 
 1. Add the run to infra's `scripts/publish_models.py` `MODELS` as a `"run"` source and publish
    that bundle alone: `python -m scripts.publish_models --bucket platform-wahoobay-models
@@ -41,7 +42,7 @@ Shipping a run (first done 2026-11-23: `classifier_v2/aws-2026-11-23`, from job
 2. Pin it: `DEFAULT_VERSIONS["classifier_v2"]` in `scripts/fetch_models.py` (or `MODEL_VERSIONS`).
    The merge to `main` restarts the worker, which fetches the new bundle; the dashboard fetches its
    `classes.json` for the review catalogue at start.
-3. Revert: pin the previous version (`dgx-2026-10-24-r1`, still in S3) the same way.
+3. Revert: pin the previous version (`aws-2026-11-23`, or `dgx-2026-10-24-r1`; both still in S3) the same way.
 
 A model with `no_animal` needs nothing else: the worker drops a box whose best answer is
 `no_animal` (`services/worker/app/class_scores.py`; no detection, sighting, saved frame or box on
