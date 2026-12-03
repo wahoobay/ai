@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tarfile
 from collections import Counter
@@ -41,6 +42,7 @@ from common.class_renames import class_names, folder  # noqa: E402
 from common.storage import join, open_read  # noqa: E402
 
 NO_ANIMAL = "no_animal"
+STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{6}Z")  # a snapshot folder's name (build_dataset's _stamp)
 MANIFEST = "_dataset_manifest.json"
 TAXONOMY_JSON = "_taxonomy.json"
 
@@ -81,16 +83,20 @@ def _dir_entries(base: Path) -> dict[str, Callable[[], bytes]]:
 
 
 def _snapshot(location: str) -> tuple[str, dict, list[dict]]:
+    """A snapshot folder (its name is a stamp), or the folder whose latest.json names one.
+    Decided by the name, not by probing: S3 answers 403, not 404, for a missing key when the
+    caller may not list the bucket, so a probe for the wrong file would fail."""
     url = location if "://" in location else "file://" + str(Path(location).resolve())
-    try:
-        snap = json.loads(open_read(join(url, "snapshot.json")))
-    except FileNotFoundError:
+    if not STAMP.fullmatch(url.rstrip("/").rsplit("/", 1)[-1]):
         try:
             latest = json.loads(open_read(join(url, "latest.json")))
-        except FileNotFoundError as e:
-            raise Refused(f"no snapshot.json or latest.json at {location}") from e
-        url = join(url, latest["snapshot"])
+            url = join(url, latest["snapshot"])
+        except FileNotFoundError:
+            pass  # a local snapshot folder under another name
+    try:
         snap = json.loads(open_read(join(url, "snapshot.json")))
+    except FileNotFoundError as e:
+        raise Refused(f"no snapshot.json or latest.json at {location}") from e
     records = json.loads(open_read(join(url, "manifest.json")))["records"]
     return url, snap, records
 

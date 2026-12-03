@@ -507,3 +507,33 @@ async def test_the_job_reads_one_consistent_state(rdb, tmp_path, dataset_env, mo
     await verified_dataset.build_dataset(rdb)
 
     assert seen == {"transaction_isolation": "repeatable read", "transaction_read_only": "on"}
+
+
+# ----- the review's deferred minors (Dan, 2026-12-03) ----------------------------------------
+
+
+async def test_a_name_that_makes_no_folder_is_held_back(rdb, tmp_path):
+    frame = await seed_frame(rdb, tmp_path, boxes=ONE_BOX)
+    roy = await make_user(rdb, "roy")
+    await add_verdict(rdb, frame["event_ids"][0], roy, name="...")
+    await drawn(rdb, frame, roy, [700, 300, 800, 400], label="?")
+
+    sel = await _select(rdb, [roy])
+
+    assert [b.held_back for b in sel.boxes] == ["no species named", "no species named"]
+
+
+async def test_a_snapshot_written_in_the_same_second_is_never_overwritten(
+    rdb, tmp_path, dataset_env, monkeypatch
+):
+    frame, roy, _ = await _roy_and_a_frame(rdb, tmp_path, boxes=THREE_BOXES[:2])
+    monkeypatch.setattr(verified_dataset, "_stamp", lambda: "2026-12-03T120000Z")
+    first = await verified_dataset.build_dataset(rdb)
+    manifest = dataset_env / first["snapshot"] / "manifest.json"
+    before = manifest.read_bytes()
+    await add_verdict(rdb, frame["event_ids"][1], roy, name="Seriola zonata")
+
+    with pytest.raises(RuntimeError, match="already exists"):
+        await verified_dataset.build_dataset(rdb)
+
+    assert manifest.read_bytes() == before

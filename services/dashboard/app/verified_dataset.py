@@ -29,6 +29,7 @@ from psycopg_pool import AsyncConnectionPool
 from .config import site_tz
 from .frames import frame_url
 from .label_archive import CONTENT_TYPES, UnknownAccount, content_hash
+from .review_catalogue import slug
 from .review_labels import CONFIDENCE_RANK, load_verdicts, resolve
 from .review_queue import fetch_all
 from .species_suggestions import pending_species_events
@@ -184,7 +185,9 @@ async def select(conn, user_ids: list[int]) -> Selection:
                     "disputed" if r.status == "disputed" else None,
                     "species waiting for approval" if event_id in pending else None,
                     _confidence_reason(r.confidence),
-                    "no species named" if outcome == "species" and not r.species else None,
+                    "no species named"
+                    if outcome == "species" and not slug(r.species or "")
+                    else None,
                     "no saved frame" if e["saved_frame_id"] is None else None,
                 ),
             )
@@ -212,7 +215,7 @@ async def select(conn, user_ids: list[int]) -> Selection:
                 model_score=None,
                 held_back=_first(
                     _confidence_reason(b["confidence"]),
-                    "no species named" if species and not b["label"] else None,
+                    "no species named" if species and not slug(b["label"] or "") else None,
                 ),
             )
         )

@@ -262,3 +262,50 @@ def test_other_folders_in_the_tar_are_ignored(tmp_path):
     code, out = _run(tmp_path, base=tar_path)
 
     assert code == 0 and not (out / "baseline_runs").exists() and not (out / "run").exists()
+
+
+def _tar_with(tmp_path, member: tarfile.TarInfo, data: bytes = b"") -> Path:
+    tar_path = tmp_path / "odd.tar"
+    with tarfile.open(tar_path, "w") as tar:
+        tar.add(_base(tmp_path), arcname="fine_tune")
+        member.size = len(data)
+        tar.addfile(member, io.BytesIO(data) if data else None)
+    return tar_path
+
+
+def test_an_absolute_tar_member_is_refused(tmp_path):
+    code, out = _run(tmp_path, base=_tar_with(tmp_path, tarfile.TarInfo("/tmp/evil.txt"), b"x"))
+
+    assert code == 2 and not out.exists()
+
+
+def test_a_link_under_fine_tune_is_refused(tmp_path):
+    link = tarfile.TarInfo("fine_tune/Pomacanthus_paru/z.jpg")
+    link.type, link.linkname = tarfile.SYMTYPE, "../../../../etc/passwd"
+
+    code, out = _run(tmp_path, base=_tar_with(tmp_path, link))
+
+    assert code == 2 and not out.exists()
+
+
+def test_the_latest_pointer_is_read_without_probing_for_a_missing_key(tmp_path, monkeypatch):
+    """S3 answers 403, not 404, for a missing key when the caller may not list the bucket, so
+    the prefix form must read latest.json without first trying the prefix's snapshot.json."""
+    import assemble_training_set
+
+    parent = tmp_path / "datasets"
+    _snapshot(parent / STAMP)
+    (parent / "latest.json").write_text(json.dumps({"snapshot": STAMP, "sha256": "abc"}))
+    real = assemble_training_set.open_read
+
+    def no_list_permission(url):
+        try:
+            return real(url)
+        except FileNotFoundError as e:
+            raise PermissionError(f"AccessDenied: {url}") from e
+
+    monkeypatch.setattr(assemble_training_set, "open_read", no_list_permission)
+
+    code, out = _run(tmp_path, "--snapshot", str(parent))
+
+    assert code == 0 and merge(out)["snapshot"] == STAMP
