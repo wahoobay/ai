@@ -238,8 +238,9 @@ curl -s https://staging-ai.wahoobay.net/healthz
 aws logs tail /ai/wahoobay/staging/gpu-host --region us-east-1 --since 1h   # the worker, MediaMTX, the encoder
 ```
 
-Staging plays the SeaHIVE camera. `deploy/gpu-host/replay.conf` can put a
-recording in its place, and the worker records nothing while one plays.
+Right now staging plays a recording of the pier camera in the live camera's
+place and records nothing (`deploy/gpu-host/replay.conf`; since 2026-12-06,
+while the SeaHIVE camera is unreachable).
 
 ### B. Fresh machine (Docker Compose)
 
@@ -428,8 +429,10 @@ Staging, in AWS us-east-1 (stack `ai-wahoobay-staging`; "Where it runs" in
 | Postgres | Aurora Serverless v2 `ai-wahoobay-staging-db` | Everything the dashboard shows |
 | Frames, weights | S3 `ai-wahoobay-staging-frames`, `platform-wahoobay-models` | Saved frames; weights, sample data, recordings |
 
-Staging plays the SeaHIVE camera (`deploy/gpu-host/replay.conf` can put a
-recording in its place, as it did 2026-11-04 to 2026-12-03). Production
+Staging plays a recording of the pier camera instead of the live camera and
+records nothing while it does (`deploy/gpu-host/replay.conf`; 2026-11-04 to
+2026-12-03, and again since 2026-12-06 while the SeaHIVE camera is
+unreachable). Production
 (`ai-wahoobay-prod`, `ai.wahoobay.net`) is defined but not deployed. Until
 2026-11-15 everything ran on an NVIDIA H200 in FAU's lab DGX, public through
 a Cloudflare quick tunnel ([`docs/dgx-history.md`](docs/dgx-history.md)).
